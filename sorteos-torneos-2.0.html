@@ -1,0 +1,1587 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sorteos de Torneos | Champions & Mundial</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --blue-dark: #0a1628;
+      --blue-mid: #0d2b4e;
+      --blue-light: #1a4b8c;
+      --blue-accent: #2a6bb5;
+      --silver: #c0c7d1;
+      --silver-light: #e8ecf1;
+      --silver-dark: #8a93a0;
+      --gold: #d4af37;
+      --white: #f5f7fa;
+      --card-bg: rgba(13, 43, 78, 0.88);
+      --glow: 0 0 20px rgba(42, 107, 181, 0.35);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, var(--blue-dark) 0%, var(--blue-mid) 45%, #0f1f3a 100%);
+      color: var(--silver-light);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background:
+        radial-gradient(circle at 15% 25%, rgba(42, 107, 181, 0.18) 0%, transparent 42%),
+        radial-gradient(circle at 85% 75%, rgba(192, 199, 209, 0.07) 0%, transparent 38%);
+      pointer-events: none; z-index: 0;
+    }
+    .container { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto; padding: 20px 14px 50px; }
+    header { text-align: center; margin-bottom: 26px; padding: 16px 0; }
+    header h1 {
+      font-size: clamp(1.7rem, 5vw, 2.6rem); font-weight: 700;
+      background: linear-gradient(90deg, var(--silver-light), var(--silver), #a8b4c4);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    header p { color: var(--silver-dark); margin-top: 6px; font-size: 0.95rem; }
+
+    .card {
+      background: var(--card-bg); border: 1px solid rgba(192,199,209,0.22);
+      border-radius: 14px; padding: 18px 20px; backdrop-filter: blur(10px);
+      box-shadow: var(--glow); margin-bottom: 16px;
+    }
+    .card h2 {
+      font-size: 1.05rem; color: var(--silver); margin-bottom: 12px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .card h2::before {
+      content: ''; width: 4px; height: 16px;
+      background: linear-gradient(to bottom, var(--blue-accent), var(--silver)); border-radius: 2px;
+    }
+
+    .tournament-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;
+    }
+    .tournament-btn {
+      background: linear-gradient(145deg, rgba(26,75,140,0.55), rgba(13,43,78,0.9));
+      border: 1px solid rgba(192,199,209,0.28); border-radius: 11px;
+      padding: 14px 12px; color: var(--silver-light); cursor: pointer;
+      transition: all 0.22s ease; text-align: left; font-size: 0.9rem;
+    }
+    .tournament-btn:hover { border-color: var(--blue-accent); transform: translateY(-2px); }
+    .tournament-btn.active {
+      background: linear-gradient(145deg, var(--blue-accent), var(--blue-light));
+      border-color: var(--silver); box-shadow: 0 0 16px rgba(42,107,181,0.45);
+    }
+    .tournament-btn strong { display: block; font-size: 1rem; margin-bottom: 3px; color: var(--white); }
+    .tournament-btn span { font-size: 0.78rem; color: var(--silver); opacity: 0.9; }
+
+    textarea {
+      width: 100%; min-height: 120px; background: rgba(10,22,40,0.7);
+      border: 1px solid rgba(192,199,209,0.28); border-radius: 9px; padding: 12px;
+      color: var(--silver-light); font-size: 0.92rem; font-family: inherit; resize: vertical; line-height: 1.45;
+    }
+    textarea:focus { outline: none; border-color: var(--blue-accent); box-shadow: 0 0 0 3px rgba(42,107,181,0.22); }
+
+    .teams-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+    .btn {
+      padding: 9px 16px; border-radius: 9px; border: none; font-size: 0.9rem; font-weight: 600;
+      cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--blue-accent), #1e5a9e); color: white;
+      box-shadow: 0 3px 12px rgba(42,107,181,0.35);
+    }
+    .btn-primary:hover:not(:disabled) { transform: translateY(-2px); }
+    .btn-primary:disabled, .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+    .btn-secondary {
+      background: rgba(192,199,209,0.12); color: var(--silver-light);
+      border: 1px solid rgba(192,199,209,0.3);
+    }
+    .btn-secondary:hover:not(:disabled) { background: rgba(192,199,209,0.22); }
+    .btn-danger { background: rgba(180,50,50,0.25); color: #ffb0b0; border: 1px solid rgba(180,50,50,0.35); }
+    .btn-draw {
+      background: linear-gradient(135deg, #1a6bb5, #0d4a8c); color: white;
+      padding: 12px 26px; font-size: 1.05rem; border-radius: 11px;
+      box-shadow: 0 5px 20px rgba(26,107,181,0.4);
+    }
+    .btn-draw:hover:not(:disabled) { transform: translateY(-2px); }
+
+    .team-count { margin-left: auto; font-size: 0.88rem; color: var(--silver-dark); }
+    .team-count strong { color: var(--silver); font-size: 1.05rem; }
+
+    .crest-section { margin-top: 12px; }
+    .crest-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; max-height: 140px; overflow-y: auto; }
+    .crest-item {
+      display: flex; align-items: center; gap: 6px; background: rgba(10,22,40,0.6);
+      border: 1px solid rgba(192,199,209,0.2); border-radius: 8px; padding: 4px 8px 4px 4px;
+      font-size: 0.82rem;
+    }
+    .crest-item img { width: 28px; height: 28px; object-fit: contain; border-radius: 4px; background: #fff; }
+    .crest-item button { background: none; border: none; color: #ff8888; cursor: pointer; font-size: 1rem; padding: 0 2px; }
+
+    .draw-controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 14px; justify-content: center; }
+    .status-bar { text-align: center; padding: 10px; color: var(--silver-dark); font-size: 0.88rem; margin-bottom: 12px; }
+    .status-bar strong { color: var(--silver); }
+
+    .reveal-box {
+      text-align: center; min-height: 110px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; margin-bottom: 22px;
+    }
+    .reveal-label { font-size: 0.85rem; color: var(--silver-dark); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 8px; }
+    .reveal-team {
+      font-size: clamp(1.6rem, 5.5vw, 2.7rem); font-weight: 700; color: var(--white);
+      text-shadow: 0 0 28px rgba(42,107,181,0.55); padding: 6px 20px;
+      background: linear-gradient(90deg, transparent, rgba(42,107,181,0.18), transparent); border-radius: 8px;
+      display: flex; align-items: center; gap: 12px; justify-content: center;
+    }
+    .reveal-team img { width: 48px; height: 48px; object-fit: contain; border-radius: 6px; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+    .reveal-group { font-size: 1.05rem; color: var(--gold); margin-top: 6px; font-weight: 600; }
+    @keyframes popIn {
+      0% { transform: scale(0.25); opacity: 0; }
+      70% { transform: scale(1.08); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .groups-grid, .pots-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px;
+    }
+    .group-card {
+      background: linear-gradient(160deg, rgba(13,43,78,0.92), rgba(10,30,55,0.96));
+      border: 1px solid rgba(192,199,209,0.18); border-radius: 12px; overflow: hidden;
+    }
+    .group-header {
+      background: linear-gradient(90deg, var(--blue-light), var(--blue-mid));
+      padding: 9px 12px; font-weight: 700; font-size: 0.95rem; color: var(--white);
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid rgba(192,199,209,0.18);
+    }
+    .group-header .badge {
+      background: rgba(192,199,209,0.18); padding: 2px 9px; border-radius: 16px; font-size: 0.75rem; font-weight: 500;
+    }
+    .group-teams { list-style: none; padding: 6px 0; }
+    .group-teams li {
+      padding: 7px 12px; border-bottom: 1px solid rgba(192,199,209,0.07);
+      font-size: 0.9rem; display: flex; align-items: center; gap: 8px; opacity: 0;
+    }
+    .group-teams li.filled { opacity: 1; animation: fadeSlide 0.35s ease forwards; }
+    .group-teams li img { width: 24px; height: 24px; object-fit: contain; border-radius: 3px; background: #fff; }
+    .group-teams .pos {
+      width: 20px; height: 20px; background: rgba(42,107,181,0.4); border-radius: 50%;
+      display: flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 700; color: var(--silver); flex-shrink: 0;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateX(-10px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .matchdays-section { margin-top: 24px; }
+    .matchdays-section h3 {
+      color: var(--silver); margin-bottom: 12px; font-size: 1.1rem;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .matchday-card {
+      background: rgba(13,43,78,0.7); border: 1px solid rgba(192,199,209,0.18);
+      border-radius: 12px; margin-bottom: 12px; overflow: hidden;
+    }
+    .matchday-header {
+      background: linear-gradient(90deg, #1e4a7a, #15355c); padding: 8px 14px;
+      font-weight: 600; color: var(--white); font-size: 0.95rem;
+    }
+    .matches-list { padding: 8px 12px; display: grid; gap: 6px; }
+    .match-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 8px; background: rgba(10,22,40,0.5); border-radius: 8px; font-size: 0.88rem;
+    }
+    .match-row .team-side { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+    .match-row .team-side.home { justify-content: flex-end; text-align: right; }
+    .match-row .vs { color: var(--silver-dark); font-weight: 600; padding: 0 6px; flex-shrink: 0; }
+    .match-row img { width: 22px; height: 22px; object-fit: contain; border-radius: 3px; background: #fff; flex-shrink: 0; }
+
+    .music-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    audio { height: 32px; max-width: 220px; }
+
+    /* Countdown / Scheduler */
+    .scheduler-row {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 8px;
+    }
+    .scheduler-row input[type="datetime-local"],
+    .scheduler-row input[type="text"] {
+      background: rgba(10,22,40,0.7); border: 1px solid rgba(192,199,209,0.3);
+      border-radius: 8px; padding: 8px 12px; color: var(--silver-light); font-size: 0.95rem;
+    }
+    .scheduler-row input[type="text"] { min-width: 200px; }
+    .countdown-display {
+      font-size: clamp(1.4rem, 4vw, 2.2rem); font-weight: 700; color: var(--gold);
+      text-align: center; padding: 12px; letter-spacing: 2px;
+      background: linear-gradient(90deg, transparent, rgba(212,175,55,0.12), transparent);
+      border-radius: 10px; margin-top: 12px; min-height: 48px;
+    }
+    .countdown-display.urgent { color: #ff6b6b; animation: pulse 1s infinite; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+    .countdown-label { font-size: 0.85rem; color: var(--silver-dark); text-align: center; margin-top: 4px; }
+
+    .welcome-overlay {
+      position: fixed; inset: 0; z-index: 1000;
+      background: radial-gradient(circle at center, rgba(13,43,78,0.97), rgba(10,22,40,0.98));
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 24px; animation: fadeIn 0.6s ease;
+    }
+    .welcome-overlay.hiding { animation: fadeOut 0.8s ease forwards; }
+    .welcome-overlay h1 {
+      font-size: clamp(1.8rem, 6vw, 3rem); font-weight: 700; color: var(--white);
+      margin-bottom: 10px; text-shadow: 0 0 40px rgba(42,107,181,0.6);
+    }
+    .welcome-overlay .event-name {
+      font-size: clamp(1.2rem, 4vw, 2rem); color: var(--gold); font-weight: 600;
+      margin-bottom: 20px; padding: 8px 24px;
+      background: linear-gradient(90deg, transparent, rgba(212,175,55,0.15), transparent);
+      border-radius: 8px;
+    }
+    .welcome-overlay .sub { color: var(--silver); font-size: 1.05rem; margin-bottom: 28px; }
+    .welcome-overlay .start-msg { color: var(--silver-dark); font-size: 0.9rem; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+
+    .comments-section { margin-top: 24px; }
+    .comments-section h3 { color: var(--silver); margin-bottom: 12px; font-size: 1.1rem; }
+    .comment-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+    .comment-form .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .comment-form input {
+      flex: 1; min-width: 120px; background: rgba(10,22,40,0.7);
+      border: 1px solid rgba(192,199,209,0.3); border-radius: 8px;
+      padding: 9px 12px; color: var(--silver-light); font-size: 0.9rem;
+    }
+    .comment-form textarea {
+      width: 100%; min-height: 56px; background: rgba(10,22,40,0.7);
+      border: 1px solid rgba(192,199,209,0.3); border-radius: 8px;
+      padding: 9px 12px; color: var(--silver-light); font-size: 0.9rem; resize: vertical;
+    }
+    .comments-list { display: flex; flex-direction: column; gap: 10px; max-height: 300px; overflow-y: auto; }
+    .comment-item {
+      background: rgba(13,43,78,0.7); border: 1px solid rgba(192,199,209,0.15);
+      border-radius: 10px; padding: 10px 14px;
+    }
+    .comment-item .author { font-weight: 600; color: var(--gold); font-size: 0.9rem; }
+    .comment-item .time { font-size: 0.75rem; color: var(--silver-dark); margin-left: 8px; }
+    .comment-item .text { margin-top: 4px; color: var(--silver-light); font-size: 0.92rem; line-height: 1.4; }
+
+    footer { text-align: center; margin-top: 36px; padding: 12px; color: var(--silver-dark); font-size: 0.82rem; }
+
+    @media (max-width: 600px) {
+      .teams-actions, .draw-controls { flex-direction: column; align-items: stretch; }
+      .team-count { margin-left: 0; text-align: center; }
+      .btn-draw { width: 100%; justify-content: center; }
+    }
+
+    /* DYNASTY Fc 2.0 additions */
+    header { position:relative; padding:24px 14px 20px; border:1px solid rgba(192,199,209,.18);
+      border-radius:18px; background:linear-gradient(120deg,rgba(8,20,39,.92),rgba(23,54,91,.72));
+      box-shadow:0 14px 42px rgba(0,0,0,.22),0 0 28px rgba(42,107,181,.16); overflow:hidden; }
+    header:after { content:""; position:absolute; width:260px;height:260px;right:-100px;top:-160px;
+      border-radius:50%;border:1px solid rgba(220,230,244,.14);box-shadow:0 0 0 24px rgba(220,230,244,.025),0 0 0 50px rgba(220,230,244,.02); }
+    header h1 { letter-spacing:.04em; text-shadow:0 4px 24px rgba(80,150,230,.18); }
+    header p { color:#b5c4d7; }
+    .brand-kicker { display:inline-block; margin-bottom:8px; color:#9eb8d8; font-size:.68rem; font-weight:800; letter-spacing:.22em; }
+    .new-tools-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px; }
+    .tool-tile { text-align:left; padding:14px; border-radius:12px; color:var(--silver-light);
+      border:1px solid rgba(192,199,209,.22); background:linear-gradient(145deg,rgba(30,66,108,.72),rgba(8,22,42,.88)); }
+    .tool-tile strong { display:block; color:#fff; margin-bottom:4px; }
+    .tool-tile small { color:#aabbd0; line-height:1.4; }
+    .tool-tile .tool-icon { font-size:1.35rem;display:block;margin-bottom:7px; }
+    .inline-field { background:rgba(10,22,40,.75);border:1px solid rgba(192,199,209,.3);border-radius:8px;
+      padding:9px 11px;color:var(--silver-light);font:inherit;min-width:0; }
+    .history-item { display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 12px;
+      background:rgba(10,22,40,.52);border:1px solid rgba(192,199,209,.13);border-radius:9px;margin-top:8px; }
+    .history-item strong { display:block;color:#e9eff8;font-size:.9rem; }
+    .history-item small { color:var(--silver-dark);font-size:.76rem; }
+    .broadcast-active { outline:2px solid rgba(192,215,245,.75);outline-offset:4px; }
+    .share-url { width:100%;padding:10px;background:rgba(5,13,26,.75);border:1px solid rgba(192,199,209,.24);
+      border-radius:8px;color:#dce8f8;overflow-wrap:anywhere;font-size:.82rem; }
+    .notice { color:#aebed2;font-size:.8rem;line-height:1.5;margin-top:8px; }
+    .section-subtitle { color:var(--silver-dark);font-size:.84rem;margin:-4px 0 12px; }
+    @media(max-width:600px){.history-item{align-items:flex-start;flex-direction:column}.history-item .btn{width:100%;justify-content:center}}
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span class="brand-kicker">DYNASTY FC · DRAW CENTER</span>
+      <h1>⚽ Sorteos de Torneos</h1>
+      <p>Champions League · Mundial · Competiciones personalizadas · Temporada 2027</p>
+    </header>
+
+    <div class="card">
+      <h2>Tipo de torneo</h2>
+      <div class="tournament-grid">
+        <button class="tournament-btn active" data-type="cl32" onclick="selectTournament(this)">
+          <strong>Champions League 32</strong>
+          <span>8 grupos de 4 equipos</span>
+        </button>
+        <button class="tournament-btn" data-type="cl36" onclick="selectTournament(this)">
+          <strong>Champions League 36</strong>
+          <span>Fase liga · 4 bombos + 8 jornadas</span>
+        </button>
+        <button class="tournament-btn" data-type="wc32" onclick="selectTournament(this)">
+          <strong>Mundial 32</strong>
+          <span>8 grupos de 4 selecciones</span>
+        </button>
+        <button class="tournament-btn" data-type="wc48" onclick="selectTournament(this)">
+          <strong>Mundial 48</strong>
+          <span>12 grupos de 4 selecciones</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Crear otra competición</h2>
+      <p class="section-subtitle">Configura un torneo personalizado para tu comunidad.</p>
+      <div class="scheduler-row">
+        <input class="inline-field" id="customTournamentName" type="text" placeholder="Nombre (ej. Copa DYNASTY)" aria-label="Nombre de competición">
+        <select class="inline-field" id="customTeamCount" aria-label="Cantidad de participantes">
+          <option value="8">8 participantes</option><option value="16">16 participantes</option>
+          <option value="24">24 participantes</option><option value="32">32 participantes</option>
+          <option value="48">48 participantes</option>
+        </select>
+        <button class="btn btn-primary" onclick="createCustomTournament()">＋ Crear competición</button>
+      </div>
+      <div id="customTournamentList" class="teams-actions"></div>
+      <p class="notice">Los torneos personalizados usan grupos de 4. El número de participantes debe ser divisible entre 4.</p>
+    </div>
+
+    <div class="card">
+      <h2>Equipos / Selecciones</h2>
+      <textarea id="teamsInput" placeholder="Un equipo por línea&#10;Real Madrid&#10;Manchester City&#10;..."></textarea>
+      <div class="teams-actions">
+        <button class="btn btn-secondary" onclick="loadDefaults()">Cargar ejemplos</button>
+        <button class="btn btn-secondary" onclick="shuffleTeams()">Mezclar</button>
+        <button class="btn btn-danger" onclick="clearTeams()">Limpiar</button>
+        <div class="team-count">Equipos: <strong id="teamCount">0</strong> / <span id="requiredCount">32</span></div>
+      </div>
+
+      <div class="crest-section">
+        <label style="font-size:0.9rem;color:var(--silver);">Escudos (opcional):</label>
+        <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <input type="file" id="crestInput" accept="image/*" multiple style="font-size:0.8rem;color:var(--silver);">
+          <button class="btn btn-secondary" onclick="document.getElementById('crestInput').click()">Subir escudos</button>
+          <span style="font-size:0.78rem;color:var(--silver-dark);">Nombra el archivo igual que el equipo (ej: Real Madrid.png)</span>
+        </div>
+        <div class="crest-list" id="crestList"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Música de ambientación (libre de derechos)</h2>
+      <div class="music-controls">
+        <input type="file" id="musicInput" accept="audio/*">
+        <button class="btn btn-secondary" onclick="document.getElementById('musicInput').click()">Cargar música</button>
+        <audio id="bgMusic" controls loop style="display:none;"></audio>
+        <label style="font-size:0.85rem;color:var(--silver-dark);display:flex;align-items:center;gap:6px;">
+          <input type="checkbox" id="musicDuringDraw" checked> Reproducir durante el sorteo
+        </label>
+      </div>
+      <p style="font-size:0.78rem;color:var(--silver-dark);margin-top:8px;">
+        Sube un MP3/OGG royalty-free (Pixabay, Uppbeat, etc.). Se reproducirá mientras se revelan los equipos.
+      </p>
+    </div>
+
+    <!-- Scheduler / Countdown -->
+    <div class="card">
+      <h2>Programar sorteo (cuenta atrás)</h2>
+      <p style="font-size:0.85rem;color:var(--silver-dark);margin-bottom:10px;">
+        Elige fecha y hora. Al llegar a 0 se mostrará la bienvenida y después empezará el sorteo.
+      </p>
+      <div class="scheduler-row">
+        <input type="text" id="eventNameInput" placeholder="Nombre del sorteo (ej: Champions 2026)">
+        <input type="datetime-local" id="scheduleInput">
+        <button class="btn btn-primary" id="scheduleBtn" onclick="setSchedule()">Programar</button>
+        <button class="btn btn-danger" id="cancelScheduleBtn" onclick="cancelSchedule()" disabled>Cancelar</button>
+        <label style="font-size:0.85rem;color:var(--silver-dark);display:flex;align-items:center;gap:6px;">
+          <input type="checkbox" id="autoStartOnZero" checked> Iniciar automáticamente al llegar a 0
+        </label>
+      </div>
+      <div class="countdown-display" id="countdownDisplay">-- : -- : --</div>
+      <div class="countdown-label" id="countdownLabel">No hay sorteo programado</div>
+    </div>
+
+    <!-- Welcome Overlay -->
+    <div class="welcome-overlay hidden" id="welcomeOverlay">
+      <h1>⚽ Bienvenidos al sorteo</h1>
+      <div class="event-name" id="welcomeEventName"></div>
+      <div class="sub">¡Que empiece la emoción!</div>
+      <div class="start-msg" id="welcomeCountdown">El sorteo comienza en unos segundos...</div>
+    </div>
+
+    <div class="card">
+      <h2>Modo transmisión</h2>
+      <p class="section-subtitle">Prepara una presentación para compartir pantalla durante el sorteo.</p>
+      <div class="teams-actions">
+        <button class="btn btn-secondary" id="broadcastBtn" onclick="toggleBroadcast()">⛶ Pantalla de transmisión</button>
+        <label style="display:flex;align-items:center;gap:7px;color:var(--silver-dark);font-size:.85rem;">
+          <input type="checkbox" id="soundEffects" checked> Efectos de sonido
+        </label>
+      </div>
+      <p class="notice">Los efectos son tonos breves generados por el navegador. La música de fondo que cargues sigue siendo opcional.</p>
+    </div>
+
+    <div class="draw-section">
+      <div class="draw-controls">
+        <button class="btn btn-draw" id="startBtn" onclick="startDraw()">🎲 Iniciar Sorteo</button>
+        <button class="btn btn-secondary" id="nextBtn" onclick="revealNext()" disabled>Siguiente →</button>
+        <button class="btn btn-secondary" id="autoBtn" onclick="toggleAuto()" disabled>▶ Automático</button>
+        <button class="btn btn-secondary" id="fixturesBtn" onclick="startJornadas()" disabled class="hidden">📅 Iniciar Sorteo de Jornadas</button>
+        <button class="btn btn-secondary" id="nextJornadaBtn" onclick="revealNextJornada()" disabled class="hidden">Siguiente Jornada →</button>
+        <button class="btn btn-secondary" id="nextMatchBtn" onclick="revealNextMatch()" disabled class="hidden">Siguiente Partido →</button>
+        <button class="btn btn-secondary" id="pdfBtn" onclick="exportPDF()" disabled>📄 Exportar PDF</button>
+        <button class="btn btn-secondary" id="shareBtn" onclick="shareDraw()" disabled>🔗 Compartir sorteo</button>
+        <button class="btn btn-secondary" id="resetBtn" onclick="resetDraw()" disabled>Reiniciar</button>
+      </div>
+
+      <div class="status-bar" id="statusBar">
+        Selecciona un torneo, carga equipos y pulsa <strong>Iniciar Sorteo</strong>
+      </div>
+
+      <div class="reveal-box" id="revealBox">
+        <div class="reveal-label" id="revealLabel"></div>
+        <div class="reveal-team" id="revealTeam"></div>
+        <div class="reveal-group" id="revealGroup"></div>
+      </div>
+
+      <div id="resultsContainer"></div>
+      <div class="card hidden" id="shareResultPanel">
+        <h2>Enlace para compartir</h2>
+        <p class="section-subtitle">Cualquier persona con este enlace podrá consultar el resultado.</p>
+        <div class="share-url" id="shareUrl"></div>
+        <div class="teams-actions"><button class="btn btn-primary" onclick="copyShareUrl()">Copiar enlace</button><button class="btn btn-secondary" onclick="document.getElementById('shareResultPanel').classList.add('hidden')">Cerrar</button></div>
+        <p class="notice">El enlace contiene una copia del resultado en su fragmento URL. No sube el sorteo a una base de datos.</p>
+      </div>
+      <div id="matchdaysContainer" class="matchdays-section hidden"></div>
+
+      <div class="card" id="historySection">
+        <h2>Historial de sorteos</h2>
+        <p class="section-subtitle">Registro de sorteos guardados en este dispositivo.</p>
+        <div id="historyList"><p class="notice">Todavía no hay sorteos guardados.</p></div>
+        <div class="teams-actions"><button class="btn btn-danger" onclick="clearHistory()">Borrar historial de este dispositivo</button></div>
+        <p class="notice">Nota: el historial local no se sincroniza entre dispositivos. Para compartirlo con todos, más adelante conectaremos una base de datos en la nube.</p>
+      </div>
+
+      <!-- Comments (shown after draw finishes) -->
+      <div class="card comments-section hidden" id="commentsSection">
+        <h3>💬 Comentarios del sorteo</h3>
+        <div class="comment-form">
+          <div class="row">
+            <input type="text" id="commentAuthor" placeholder="Tu nombre">
+            <button class="btn btn-primary" onclick="addComment()">Publicar</button>
+          </div>
+          <textarea id="commentText" placeholder="Escribe tu comentario..."></textarea>
+        </div>
+        <div class="comments-list" id="commentsList"></div>
+      </div>
+    </div>
+
+    <footer>DYNASTY Fc · Draw Center 2.0 · Azul &amp; Plateado</footer>
+  </div>
+
+  <script>
+    const configs = {
+      cl32: {
+        name: "Champions League 32 equipos",
+        required: 32, groups: 8, perGroup: 4,
+        groupLabels: ['A','B','C','D','E','F','G','H'], mode: 'groups',
+        defaults: ["Real Madrid","Manchester City","Bayern München","Paris Saint-Germain","Liverpool","Inter Milan","Barcelona","Borussia Dortmund","Atlético Madrid","Arsenal","Chelsea","Juventus","AC Milan","Napoli","RB Leipzig","Bayer Leverkusen","Porto","Benfica","Sporting CP","Ajax","PSV Eindhoven","Feyenoord","Celtic","Rangers","Shakhtar Donetsk","Dynamo Kyiv","Galatasaray","Fenerbahçe","Red Bull Salzburg","Young Boys","Club Brugge","Monaco"]
+      },
+      cl36: {
+        name: "Champions League 36 equipos (Fase Liga)",
+        required: 36, pots: 4, perPot: 9,
+        potLabels: ['Bombo 1','Bombo 2','Bombo 3','Bombo 4'], mode: 'pots',
+        defaults: ["Real Madrid","Manchester City","Bayern München","Paris Saint-Germain","Liverpool","Inter Milan","Barcelona","Arsenal","Atlético Madrid","Borussia Dortmund","Chelsea","Juventus","AC Milan","Napoli","Bayer Leverkusen","RB Leipzig","Aston Villa","Tottenham","Porto","Benfica","Sporting CP","PSV Eindhoven","Feyenoord","Celtic","Shakhtar Donetsk","Galatasaray","Monaco","Club Brugge","Red Bull Salzburg","Young Boys","Sturm Graz","Bologna","Stade Brestois","Girona","Atalanta","Lille"]
+      },
+      wc32: {
+        name: "Mundial 32 selecciones",
+        required: 32, groups: 8, perGroup: 4,
+        groupLabels: ['A','B','C','D','E','F','G','H'], mode: 'groups',
+        defaults: ["Brasil","Argentina","Francia","Alemania","España","Inglaterra","Portugal","Países Bajos","Bélgica","Croacia","Uruguay","México","EE.UU.","Japón","Corea del Sur","Marruecos","Senegal","Nigeria","Ghana","Camerún","Australia","Irán","Arabia Saudí","Qatar","Canadá","Ecuador","Colombia","Chile","Suiza","Dinamarca","Polonia","Serbia"]
+      },
+      wc48: {
+        name: "Mundial 48 selecciones",
+        required: 48, groups: 12, perGroup: 4,
+        groupLabels: ['A','B','C','D','E','F','G','H','I','J','K','L'], mode: 'groups',
+        defaults: ["Brasil","Argentina","Francia","Alemania","España","Inglaterra","Portugal","Países Bajos","Bélgica","Croacia","Uruguay","México","EE.UU.","Japón","Corea del Sur","Marruecos","Senegal","Nigeria","Ghana","Camerún","Australia","Irán","Arabia Saudí","Qatar","Canadá","Ecuador","Colombia","Chile","Suiza","Dinamarca","Polonia","Serbia","Italia","Suecia","Noruega","Austria","Turquía","Ucrania","Egipto","Túnez","Argelia","Costa de Marfil","Perú","Paraguay","Venezuela","Nueva Zelanda","China","Irak"]
+      }
+    };
+
+    let currentType = 'cl32';
+    let teams = [];
+    let shuffled = [];
+    let currentIndex = 0;
+    let groups = [];
+    let isDrawing = false;
+    let autoInterval = null;
+    let autoSpeed = 1100;
+    let crests = {};
+    let fixtures = null;
+    let customTournamentCounter = 0;
+    let lastSavedDraw = null;
+    let broadcastOn = false;
+
+    // Scheduler
+    let scheduledTime = null;
+    let countdownInterval = null;
+
+    document.getElementById('teamsInput').addEventListener('input', updateCount);
+    document.getElementById('crestInput').addEventListener('change', handleCrests);
+    document.getElementById('musicInput').addEventListener('change', handleMusic);
+    updateCount();
+    loadDefaults();
+    renderHistory();
+    loadSharedLink();
+
+    function createCustomTournament() {
+      const name = document.getElementById('customTournamentName').value.trim();
+      const required = Number(document.getElementById('customTeamCount').value);
+      if (!name) { alert('Escribe el nombre de la competición.'); return; }
+      if (!Number.isInteger(required) || required % 4 !== 0) { alert('El número de participantes debe ser divisible entre 4.'); return; }
+      const groupsCount = required / 4;
+      const id = 'custom' + (++customTournamentCounter);
+      const labels = Array.from({length: groupsCount}, (_, i) => String.fromCharCode(65 + i));
+      configs[id] = {
+        name: name + ' · ' + required + ' participantes', required, groups: groupsCount, perGroup: 4,
+        groupLabels: labels, mode: 'groups',
+        defaults: Array.from({length: required}, (_, i) => 'Participante ' + (i + 1))
+      };
+      const btn = document.createElement('button');
+      btn.className = 'tournament-btn';
+      btn.dataset.type = id;
+      btn.innerHTML = '<strong>' + escapeHtml(name) + '</strong><span>' + groupsCount + ' grupos de 4 · ' + required + ' participantes</span>';
+      btn.addEventListener('click', () => selectTournament(btn));
+      document.querySelector('.tournament-grid').appendChild(btn);
+      document.getElementById('customTournamentName').value = '';
+      btn.click();
+      document.getElementById('customTournamentList').textContent = 'Competición creada y seleccionada.';
+    }
+
+    function playDrawTone() {
+      if (!document.getElementById('soundEffects')?.checked) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(620, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.12);
+        gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.22);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.23);
+        osc.onended = () => ctx.close();
+      } catch (e) {}
+    }
+
+    async function toggleBroadcast() {
+      broadcastOn = !broadcastOn;
+      const btn = document.getElementById('broadcastBtn');
+      if (broadcastOn) {
+        try {
+          if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+        } catch (e) { /* Fullscreen may be blocked by browser settings. */ }
+        document.body.classList.add('broadcast-active');
+        btn.textContent = '✕ Salir de transmisión';
+      } else {
+        document.body.classList.remove('broadcast-active');
+        btn.textContent = '⛶ Pantalla de transmisión';
+        if (document.fullscreenElement && document.exitFullscreen) {
+          try { await document.exitFullscreen(); } catch (e) {}
+        }
+      }
+    }
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && broadcastOn) {
+        broadcastOn = false;
+        document.body.classList.remove('broadcast-active');
+        const btn = document.getElementById('broadcastBtn');
+        if (btn) btn.textContent = '⛶ Pantalla de transmisión';
+      }
+    });
+
+    function getDrawSnapshot() {
+      const cfg = configs[currentType];
+      return {
+        id: Date.now(), type: currentType, name: getEventName(), competition: cfg.name,
+        date: new Date().toISOString(), mode: cfg.mode,
+        labels: cfg.groupLabels || cfg.potLabels || [],
+        groups: groups.map(g => g.slice()),
+        fixtures: fixtures ? JSON.parse(JSON.stringify(fixtures)) : null
+      };
+    }
+
+    function saveCompletedDraw() {
+      const snapshot = getDrawSnapshot();
+      lastSavedDraw = snapshot;
+      let history = [];
+      try { history = JSON.parse(localStorage.getItem('dynasty_draw_history') || '[]'); } catch(e) {}
+      history.unshift(snapshot);
+      history = history.slice(0, 30);
+      try { localStorage.setItem('dynasty_draw_history', JSON.stringify(history)); } catch(e) {
+        alert('No se pudo guardar el historial. El almacenamiento del navegador puede estar lleno.');
+      }
+      renderHistory();
+      document.getElementById('shareBtn').disabled = false;
+    }
+
+    function renderHistory() {
+      const target = document.getElementById('historyList');
+      if (!target) return;
+      let history = [];
+      try { history = JSON.parse(localStorage.getItem('dynasty_draw_history') || '[]'); } catch(e) {}
+      if (!history.length) {
+        target.innerHTML = '<p class="notice">Todavía no hay sorteos guardados.</p>';
+        return;
+      }
+      target.innerHTML = history.map((item, index) => `
+        <div class="history-item">
+          <div><strong>${escapeHtml(item.name || item.competition || 'Sorteo')}</strong>
+          <small>${new Date(item.date).toLocaleString('es')} · ${(item.groups || []).length} bloques</small></div>
+          <button class="btn btn-secondary" onclick="openHistoryDraw(${index})">Ver resultado</button>
+        </div>`).join('');
+    }
+
+    function openHistoryDraw(index) {
+      let history = [];
+      try { history = JSON.parse(localStorage.getItem('dynasty_draw_history') || '[]'); } catch(e) {}
+      const item = history[index];
+      if (!item) return;
+      renderSharedSnapshot(item, false);
+    }
+
+    function clearHistory() {
+      if (!confirm('¿Borrar todos los sorteos guardados en este dispositivo?')) return;
+      localStorage.removeItem('dynasty_draw_history');
+      renderHistory();
+    }
+
+    function shareDraw() {
+      const snapshot = lastSavedDraw || getDrawSnapshot();
+      if (!snapshot.groups || !snapshot.groups.length) {
+        alert('Primero termina un sorteo para poder compartirlo.');
+        return;
+      }
+      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(snapshot))));
+      const url = location.href.split('#')[0] + '#sorteo=' + encoded;
+      const panel = document.getElementById('shareResultPanel');
+      panel.classList.remove('hidden');
+      document.getElementById('shareUrl').textContent = url;
+      if (navigator.share) {
+        navigator.share({title: 'Sorteo DYNASTY Fc', text: snapshot.name, url}).catch(() => {});
+      } else if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => alert('Enlace copiado. Ya puedes compartirlo.')).catch(() => {});
+      }
+    }
+
+    function copyShareUrl() {
+      const url = document.getElementById('shareUrl').textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => alert('Enlace copiado.'));
+      } else {
+        const range = document.createRange();
+        range.selectNodeContents(document.getElementById('shareUrl'));
+        const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+        alert('Mantén pulsado el enlace para copiarlo.');
+      }
+    }
+
+    function renderSharedSnapshot(snapshot, fromLink) {
+      if (!snapshot || !Array.isArray(snapshot.groups)) return;
+      const labels = snapshot.labels || snapshot.groups.map((_,i)=>String.fromCharCode(65+i));
+      const title = snapshot.name || snapshot.competition || 'Sorteo compartido';
+      document.getElementById('resultsContainer').innerHTML =
+        '<div class="card"><h2>' + (fromLink ? 'Sorteo compartido' : 'Resultado del historial') + '</h2><p class="section-subtitle">' +
+        escapeHtml(title) + ' · ' + new Date(snapshot.date || Date.now()).toLocaleString('es') + '</p><div class="groups-grid">' +
+        snapshot.groups.map((group, i) => '<div class="group-card"><div class="group-header">' +
+          escapeHtml(labels[i] || ('Grupo ' + (i+1))) + '<span class="badge">' + group.length + ' participantes</span></div><ul class="group-teams">' +
+          group.map((team, j) => '<li class="filled"><span class="pos">' + (j+1) + '</span>' + escapeHtml(team) + '</li>').join('') +
+          '</ul></div>').join('') + '</div></div>';
+      document.getElementById('revealLabel').textContent = 'Resultado guardado';
+      document.getElementById('revealTeam').textContent = title;
+      document.getElementById('revealGroup').textContent = 'Vista de consulta · no editable';
+      document.getElementById('statusBar').textContent = fromLink ? 'Estás viendo un enlace de sorteo compartido.' : 'Estás consultando un sorteo del historial local.';
+      document.getElementById('shareBtn').disabled = false;
+      lastSavedDraw = snapshot;
+      document.getElementById('resultsContainer').scrollIntoView({behavior:'smooth',block:'start'});
+    }
+
+    function loadSharedLink() {
+      if (!location.hash.startsWith('#sorteo=')) return;
+      try {
+        const raw = decodeURIComponent(escape(atob(location.hash.slice(8))));
+        const snapshot = JSON.parse(raw);
+        renderSharedSnapshot(snapshot, true);
+      } catch(e) {
+        alert('El enlace de sorteo no es válido o está incompleto.');
+      }
+    }
+
+    function selectTournament(btn) {
+      document.querySelectorAll('.tournament-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentType = btn.dataset.type;
+      const cfg = configs[currentType];
+      document.getElementById('requiredCount').textContent = cfg.required;
+      document.getElementById('fixturesBtn').classList.add('hidden');
+      document.getElementById('nextJornadaBtn').classList.add('hidden');
+      document.getElementById('nextMatchBtn').classList.add('hidden');
+      loadDefaults();
+      resetDraw();
+      updateStatus(`Modo: <strong>${cfg.name}</strong> · Necesitas ${cfg.required} equipos`);
+    }
+
+    function getTeamsFromInput() {
+      return document.getElementById('teamsInput').value.split('\n').map(t => t.trim()).filter(t => t.length > 0);
+    }
+    function updateCount() {
+      teams = getTeamsFromInput();
+      document.getElementById('teamCount').textContent = teams.length;
+    }
+    function loadDefaults() {
+      document.getElementById('teamsInput').value = configs[currentType].defaults.join('\n');
+      updateCount();
+    }
+    function shuffleTeams() {
+      teams = getTeamsFromInput();
+      for (let i = teams.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [teams[i], teams[j]] = [teams[j], teams[i]];
+      }
+      document.getElementById('teamsInput').value = teams.join('\n');
+    }
+    function clearTeams() {
+      document.getElementById('teamsInput').value = '';
+      updateCount();
+    }
+
+    function handleCrests(e) {
+      Array.from(e.target.files).forEach(file => {
+        const name = file.name.replace(/\.[^/.]+$/, '').trim();
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          crests[name] = ev.target.result;
+          renderCrestList();
+        };
+        reader.readAsDataURL(file);
+      });
+      e.target.value = '';
+    }
+    function renderCrestList() {
+      const list = document.getElementById('crestList');
+      list.innerHTML = '';
+      Object.keys(crests).forEach(name => {
+        const div = document.createElement('div');
+        div.className = 'crest-item';
+        div.innerHTML = `<img src="${crests[name]}" alt=""><span>${name}</span><button onclick="removeCrest('${name.replace(/'/g,"\\'")}')">×</button>`;
+        list.appendChild(div);
+      });
+    }
+    function removeCrest(name) {
+      delete crests[name];
+      renderCrestList();
+    }
+    function getCrest(teamName) {
+      if (crests[teamName]) return crests[teamName];
+      const lower = teamName.toLowerCase();
+      for (const k of Object.keys(crests)) {
+        if (k.toLowerCase() === lower) return crests[k];
+      }
+      return null;
+    }
+
+    function handleMusic(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const audio = document.getElementById('bgMusic');
+      audio.src = url;
+      audio.style.display = 'inline-block';
+      audio.play().catch(()=>{});
+    }
+    function playMusicIfNeeded() {
+      if (document.getElementById('musicDuringDraw').checked) {
+        const audio = document.getElementById('bgMusic');
+        if (audio.src) audio.play().catch(()=>{});
+      }
+    }
+    function stopMusic() {
+      document.getElementById('bgMusic').pause();
+    }
+
+    // ========== SCHEDULER / COUNTDOWN ==========
+    function setSchedule() {
+      const input = document.getElementById('scheduleInput');
+      if (!input.value) {
+        alert('Elige una fecha y hora');
+        return;
+      }
+      const target = new Date(input.value);
+      if (isNaN(target.getTime())) {
+        alert('Fecha/hora no válida');
+        return;
+      }
+      if (target.getTime() <= Date.now()) {
+        alert('La hora debe ser en el futuro');
+        return;
+      }
+      scheduledTime = target.getTime();
+      document.getElementById('scheduleBtn').disabled = true;
+      document.getElementById('cancelScheduleBtn').disabled = false;
+      document.getElementById('scheduleInput').disabled = true;
+
+      if (countdownInterval) clearInterval(countdownInterval);
+      updateCountdown();
+      countdownInterval = setInterval(updateCountdown, 250);
+
+      const label = document.getElementById('countdownLabel');
+      label.textContent = 'Sorteo programado para: ' + target.toLocaleString('es');
+      updateStatus('Sorteo programado · Cuenta atrás activa');
+    }
+
+    function cancelSchedule() {
+      scheduledTime = null;
+      if (countdownInterval) {
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+      }
+      document.getElementById('scheduleBtn').disabled = false;
+      document.getElementById('cancelScheduleBtn').disabled = true;
+      document.getElementById('scheduleInput').disabled = false;
+      document.getElementById('countdownDisplay').textContent = '-- : -- : --';
+      document.getElementById('countdownDisplay').classList.remove('urgent');
+      document.getElementById('countdownLabel').textContent = 'No hay sorteo programado';
+      updateStatus('Programación cancelada');
+    }
+
+    function updateCountdown() {
+      if (!scheduledTime) return;
+      const now = Date.now();
+      let diff = scheduledTime - now;
+
+      if (diff <= 0) {
+        // Time reached
+        document.getElementById('countdownDisplay').textContent = '00 : 00 : 00';
+        document.getElementById('countdownDisplay').classList.remove('urgent');
+        document.getElementById('countdownLabel').textContent = '¡Hora del sorteo!';
+        clearInterval(countdownInterval);
+        countdownInterval = null;
+        scheduledTime = null;
+        document.getElementById('scheduleBtn').disabled = false;
+        document.getElementById('cancelScheduleBtn').disabled = true;
+        document.getElementById('scheduleInput').disabled = false;
+
+        // Show welcome then start
+        if (document.getElementById('autoStartOnZero').checked) {
+          showWelcomeAndStart();
+        } else {
+          showWelcomeOnly();
+          updateStatus('¡Hora del sorteo! · Pulsa <strong>Iniciar Sorteo</strong> cuando quieras');
+          const btn = document.getElementById('startBtn');
+          btn.style.boxShadow = '0 0 25px rgba(212,175,55,0.7)';
+          setTimeout(() => { btn.style.boxShadow = ''; }, 4000);
+        }
+        return;
+      }
+
+      // Format countdown
+      const totalSec = Math.floor(diff / 1000);
+      const hours = Math.floor(totalSec / 3600);
+      const mins = Math.floor((totalSec % 3600) / 60);
+      const secs = totalSec % 60;
+      const pad = n => String(n).padStart(2, '0');
+
+      let text;
+      if (hours > 0) {
+        text = `${pad(hours)} : ${pad(mins)} : ${pad(secs)}`;
+      } else {
+        text = `${pad(mins)} : ${pad(secs)}`;
+      }
+      // Add milliseconds feel for last minute
+      if (totalSec < 60) {
+        const ms = Math.floor((diff % 1000) / 10);
+        text = `${pad(mins)} : ${pad(secs)} . ${pad(ms)}`;
+      }
+
+      const display = document.getElementById('countdownDisplay');
+      display.textContent = text;
+      if (totalSec <= 30) {
+        display.classList.add('urgent');
+      } else {
+        display.classList.remove('urgent');
+      }
+    }
+
+    function updateStatus(html) {
+      document.getElementById('statusBar').innerHTML = html;
+    }
+
+    // ========== WELCOME ==========
+    function getEventName() {
+      const name = document.getElementById('eventNameInput').value.trim();
+      return name || configs[currentType].name;
+    }
+
+    function showWelcomeOnly() {
+      const overlay = document.getElementById('welcomeOverlay');
+      document.getElementById('welcomeEventName').textContent = getEventName();
+      document.getElementById('welcomeCountdown').textContent = 'Pulsa "Iniciar Sorteo" cuando estés listo';
+      overlay.classList.remove('hidden', 'hiding');
+      // Auto hide after 6 seconds if not starting
+      setTimeout(() => {
+        if (!overlay.classList.contains('hidden')) {
+          overlay.classList.add('hiding');
+          setTimeout(() => overlay.classList.add('hidden'), 800);
+        }
+      }, 6000);
+    }
+
+    function showWelcomeAndStart() {
+      const cfg = configs[currentType];
+      const currentTeams = getTeamsFromInput();
+      if (currentTeams.length < cfg.required) {
+        alert('Llegó la hora del sorteo, pero faltan equipos. Carga los equipos necesarios.');
+        updateStatus('Hora alcanzada · Faltan equipos');
+        showWelcomeOnly();
+        return;
+      }
+
+      const overlay = document.getElementById('welcomeOverlay');
+      document.getElementById('welcomeEventName').textContent = getEventName();
+      let secs = 5;
+      document.getElementById('welcomeCountdown').textContent = 'El sorteo comienza en ' + secs + '...';
+      overlay.classList.remove('hidden', 'hiding');
+
+      const tick = setInterval(() => {
+        secs--;
+        if (secs > 0) {
+          document.getElementById('welcomeCountdown').textContent = 'El sorteo comienza en ' + secs + '...';
+        } else {
+          clearInterval(tick);
+          document.getElementById('welcomeCountdown').textContent = '¡Empezamos!';
+          overlay.classList.add('hiding');
+          setTimeout(() => {
+            overlay.classList.add('hidden');
+            // Start the draw + auto mode
+            startDraw();
+            setTimeout(() => {
+              if (!autoInterval && isDrawing) {
+                document.getElementById('autoBtn').textContent = '⏸ Pausar';
+                autoInterval = setInterval(() => {
+                  if (currentIndex < shuffled.length) revealNext();
+                  else {
+                    clearInterval(autoInterval);
+                    autoInterval = null;
+                    document.getElementById('autoBtn').textContent = '▶ Automático';
+                  }
+                }, autoSpeed);
+              }
+            }, 600);
+          }, 700);
+        }
+      }, 1000);
+    }
+
+    // ========== COMMENTS ==========
+    let comments = [];
+    try {
+      comments = JSON.parse(localStorage.getItem('sorteo_comments') || '[]');
+    } catch(e) { comments = []; }
+
+    function showCommentsSection() {
+      const sec = document.getElementById('commentsSection');
+      sec.classList.remove('hidden');
+      renderComments();
+    }
+
+    function renderComments() {
+      const list = document.getElementById('commentsList');
+      if (!comments.length) {
+        list.innerHTML = '<p style="color:var(--silver-dark);font-size:0.9rem;">Aún no hay comentarios. ¡Sé el primero!</p>';
+        return;
+      }
+      list.innerHTML = comments.slice().reverse().map(c => `
+        <div class="comment-item">
+          <span class="author">${escapeHtml(c.author)}</span>
+          <span class="time">${c.time}</span>
+          <div class="text">${escapeHtml(c.text)}</div>
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function addComment() {
+      const author = document.getElementById('commentAuthor').value.trim() || 'Anónimo';
+      const text = document.getElementById('commentText').value.trim();
+      if (!text) {
+        alert('Escribe un comentario');
+        return;
+      }
+      const now = new Date();
+      comments.push({
+        author,
+        text,
+        time: now.toLocaleString('es')
+      });
+      try { localStorage.setItem('sorteo_comments', JSON.stringify(comments)); } catch(e) {}
+      document.getElementById('commentText').value = '';
+      renderComments();
+    }
+
+    function startDraw() {
+      teams = getTeamsFromInput();
+      const cfg = configs[currentType];
+      if (teams.length < cfg.required) {
+        alert(`Necesitas al menos ${cfg.required} equipos. Tienes ${teams.length}.`);
+        return;
+      }
+      if (teams.length > cfg.required) {
+        if (!confirm(`Tienes ${teams.length} equipos. Se usarán los primeros ${cfg.required}. ¿Continuar?`)) return;
+        teams = teams.slice(0, cfg.required);
+      }
+
+      shuffled = [...teams];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      currentIndex = 0;
+      isDrawing = true;
+      fixtures = null;
+
+      if (cfg.mode === 'groups') {
+        groups = Array.from({ length: cfg.groups }, () => []);
+      } else {
+        groups = Array.from({ length: cfg.pots }, () => []);
+      }
+
+      document.getElementById('startBtn').disabled = true;
+      document.getElementById('nextBtn').disabled = false;
+      document.getElementById('autoBtn').disabled = false;
+      document.getElementById('resetBtn').disabled = false;
+      document.getElementById('pdfBtn').disabled = true;
+      document.getElementById('fixturesBtn').disabled = true;
+      document.getElementById('matchdaysContainer').classList.add('hidden');
+      document.getElementById('matchdaysContainer').innerHTML = '';
+      document.getElementById('revealLabel').textContent = 'Preparando...';
+      document.getElementById('revealTeam').innerHTML = '';
+      document.getElementById('revealGroup').textContent = '';
+
+      renderEmptyStructure();
+      playMusicIfNeeded();
+      updateStatus(`Sorteo iniciado · ${cfg.name} · Pulsa <strong>Siguiente</strong> o Automático`);
+    }
+
+    function renderEmptyStructure() {
+      const cfg = configs[currentType];
+      const container = document.getElementById('resultsContainer');
+      if (cfg.mode === 'groups') {
+        let html = '<div class="groups-grid">';
+        for (let g = 0; g < cfg.groups; g++) {
+          html += `<div class="group-card" id="group-${g}">
+            <div class="group-header">Grupo ${cfg.groupLabels[g]} <span class="badge">0/${cfg.perGroup}</span></div>
+            <ul class="group-teams" id="group-list-${g}"></ul>
+          </div>`;
+        }
+        html += '</div>';
+        container.innerHTML = html;
+      } else {
+        let html = '<div class="pots-grid">';
+        for (let p = 0; p < cfg.pots; p++) {
+          html += `<div class="group-card" id="group-${p}">
+            <div class="group-header">${cfg.potLabels[p]} <span class="badge">0/${cfg.perPot}</span></div>
+            <ul class="group-teams" id="group-list-${p}"></ul>
+          </div>`;
+        }
+        html += '</div>';
+        container.innerHTML = html;
+      }
+    }
+
+    function revealNext() {
+      if (!isDrawing || currentIndex >= shuffled.length) return;
+      const cfg = configs[currentType];
+      const team = shuffled[currentIndex];
+      let targetIndex, label;
+
+      if (cfg.mode === 'groups') {
+        targetIndex = currentIndex % cfg.groups;
+        groups[targetIndex].push(team);
+        label = `Grupo ${cfg.groupLabels[targetIndex]}`;
+      } else {
+        targetIndex = Math.floor(currentIndex / cfg.perPot);
+        if (targetIndex >= cfg.pots) targetIndex = cfg.pots - 1;
+        groups[targetIndex].push(team);
+        label = cfg.potLabels[targetIndex];
+      }
+
+      const crest = getCrest(team);
+      const revealEl = document.getElementById('revealTeam');
+      revealEl.style.animation = 'none';
+      void revealEl.offsetWidth;
+      revealEl.style.animation = 'popIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1)';
+      revealEl.innerHTML = (crest ? `<img src="${crest}" alt="">` : '') + `<span>${team}</span>`;
+
+      document.getElementById('revealLabel').textContent = `Equipo ${currentIndex + 1} de ${shuffled.length}`;
+      document.getElementById('revealGroup').textContent = `→ ${label}`;
+
+      const list = document.getElementById(`group-list-${targetIndex}`);
+      const li = document.createElement('li');
+      li.className = 'filled';
+      const pos = groups[targetIndex].length;
+      li.innerHTML = `<span class="pos">${pos}</span>` + (crest ? `<img src="${crest}" alt="">` : '') + ` ${team}`;
+      list.appendChild(li);
+
+      const badge = document.querySelector(`#group-${targetIndex} .badge`);
+      const max = cfg.mode === 'groups' ? cfg.perGroup : cfg.perPot;
+      badge.textContent = `${groups[targetIndex].length}/${max}`;
+
+      playDrawTone();
+      currentIndex++;
+      if (currentIndex >= shuffled.length) {
+        finishDraw();
+      } else {
+        updateStatus(`Sorteando... <strong>${currentIndex}</strong> / <strong>${shuffled.length}</strong>`);
+      }
+    }
+
+    function finishDraw() {
+      isDrawing = false;
+      document.getElementById('nextBtn').disabled = true;
+      document.getElementById('autoBtn').disabled = true;
+      document.getElementById('autoBtn').textContent = '▶ Automático';
+      if (autoInterval) { clearInterval(autoInterval); autoInterval = null; }
+      document.getElementById('revealLabel').textContent = '✓ Sorteo de equipos completado';
+      document.getElementById('revealGroup').textContent = '';
+      document.getElementById('pdfBtn').disabled = false;
+
+      const cfg = configs[currentType];
+      if (cfg.mode === 'pots') {
+        document.getElementById('fixturesBtn').disabled = false;
+        document.getElementById('fixturesBtn').classList.remove('hidden');
+        updateStatus(`<strong>¡Bombos listos!</strong> Ahora puedes <strong>Iniciar Sorteo de Jornadas</strong>`);
+      } else {
+        updateStatus(`<strong>¡Sorteo finalizado!</strong> · ${cfg.name}`);
+        saveCompletedDraw();
+        showCommentsSection();
+      }
+    }
+
+    function toggleAuto() {
+      if (autoInterval) {
+        clearInterval(autoInterval);
+        autoInterval = null;
+        document.getElementById('autoBtn').textContent = '▶ Automático';
+      } else {
+        document.getElementById('autoBtn').textContent = '⏸ Pausar';
+        autoInterval = setInterval(() => {
+          if (currentIndex < shuffled.length) revealNext();
+          else {
+            clearInterval(autoInterval);
+            autoInterval = null;
+            document.getElementById('autoBtn').textContent = '▶ Automático';
+          }
+        }, autoSpeed);
+      }
+    }
+
+    function pairKey(a, b) {
+      return a < b ? a + '|' + b : b + '|' + a;
+    }
+
+    // Progressive jornadas state
+    let allMatchdays = [];       // precomputed 8 matchdays
+    let currentJornada = 0;      // 0-7
+    let currentMatchInJornada = 0;
+    let revealedMatches = [];    // matches already shown in current jornada
+    let isJornadaMode = false;
+
+    function startJornadas() {
+      if (!groups || groups.length !== 4) return;
+
+      const pots = groups.map(p => [...p]);
+      const allTeams = pots.flat(); // 36 teams
+
+      // === Generación realista: 8 jornadas × 18 partidos ===
+      // Cada equipo juega exactamente 1 partido por jornada
+      // Cada equipo enfrenta 2 rivales de cada bombo (aproximado)
+
+      // 1. Primero creamos la lista de rivales deseados (2 por bombo)
+      const teamOpps = {};
+      allTeams.forEach(t => teamOpps[t] = []);
+
+      for (let potFrom = 0; potFrom < 4; potFrom++) {
+        for (let potTo = 0; potTo < 4; potTo++) {
+          const fromTeams = [...pots[potFrom]];
+          const toTeams = [...pots[potTo]];
+          fromTeams.forEach(t => {
+            let cands = toTeams.filter(x => x !== t && !teamOpps[t].includes(x));
+            // shuffle
+            for (let i = cands.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              [cands[i], cands[j]] = [cands[j], cands[i]];
+            }
+            for (let k = 0; k < Math.min(2, cands.length); k++) {
+              teamOpps[t].push(cands[k]);
+            }
+          });
+        }
+      }
+
+      // 2. Convertir a lista de partidos únicos
+      const matchSet = new Set();
+      const allPossibleMatches = [];
+      allTeams.forEach(t => {
+        teamOpps[t].forEach(opp => {
+          const key = pairKey(t, opp);
+          if (!matchSet.has(key)) {
+            matchSet.add(key);
+            allPossibleMatches.push({
+              home: Math.random() < 0.5 ? t : opp,
+              away: Math.random() < 0.5 ? t : opp
+            });
+            // corregir home/away
+            const last = allPossibleMatches[allPossibleMatches.length - 1];
+            if (last.home === last.away) {
+              last.home = t;
+              last.away = opp;
+            }
+          }
+        });
+      });
+
+      // 3. Distribuir en 8 jornadas de exactamente 18 partidos
+      //    garantizando que ningún equipo juegue dos veces en la misma jornada
+      const matchdays = Array.from({ length: 8 }, () => []);
+      const remaining = [...allPossibleMatches];
+      // Mezclar
+      for (let i = remaining.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [remaining[i], remaining[j]] = [remaining[j], remaining[i]];
+      }
+
+      // Intentar colocar partidos respetando la restricción de 1 partido/equipo/jornada
+      for (let d = 0; d < 8; d++) {
+        const used = new Set();
+        const stillLeft = [];
+        remaining.forEach(m => {
+          if (matchdays[d].length < 18 && !used.has(m.home) && !used.has(m.away)) {
+            matchdays[d].push(m);
+            used.add(m.home);
+            used.add(m.away);
+          } else {
+            stillLeft.push(m);
+          }
+        });
+        // Actualizar remaining
+        remaining.length = 0;
+        remaining.push(...stillLeft);
+      }
+
+      // Si alguna jornada tiene menos de 18, completar con emparejamientos aleatorios de los que quedan
+      for (let d = 0; d < 8; d++) {
+        while (matchdays[d].length < 18) {
+          // Buscar dos equipos que aún no juegan en esta jornada
+          const playing = new Set();
+          matchdays[d].forEach(m => { playing.add(m.home); playing.add(m.away); });
+          const free = allTeams.filter(t => !playing.has(t));
+          if (free.length < 2) break;
+          // Mezclar free
+          for (let i = free.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [free[i], free[j]] = [free[j], free[i]];
+          }
+          matchdays[d].push({
+            home: free[0],
+            away: free[1]
+          });
+        }
+      }
+
+      // Asegurar que todas tengan exactamente 18 (por si acaso)
+      allMatchdays = matchdays.map(day => day.slice(0, 18));
+
+      fixtures = [];
+      currentJornada = 0;
+      currentMatchInJornada = 0;
+      revealedMatches = [];
+      isJornadaMode = true;
+
+      // UI
+      document.getElementById('fixturesBtn').disabled = true;
+      document.getElementById('fixturesBtn').classList.add('hidden');
+      document.getElementById('nextJornadaBtn').classList.remove('hidden');
+      document.getElementById('nextJornadaBtn').disabled = false;
+      document.getElementById('nextMatchBtn').classList.remove('hidden');
+      document.getElementById('nextMatchBtn').disabled = true;
+
+      const cont = document.getElementById('matchdaysContainer');
+      cont.classList.remove('hidden');
+      cont.innerHTML = `
+        <h3>📅 Fase Liga · 8 Jornadas × 18 partidos</h3>
+        <div id="jornadaProgress" style="text-align:center;margin-bottom:14px;color:var(--silver);">
+          Jornada actual: <strong id="jornadaNum">—</strong>
+        </div>
+        <div id="currentJornadaCard"></div>
+        <div id="previousJornadas"></div>
+      `;
+
+      document.getElementById('revealLabel').textContent = 'Listo para sortear jornadas';
+      document.getElementById('revealTeam').innerHTML = '';
+      document.getElementById('revealGroup').textContent = 'Pulsa «Siguiente Jornada» para empezar';
+      updateStatus('Sorteo de jornadas listo · <strong>18 partidos por jornada</strong> (formato real)');
+    }
+
+    function revealNextJornada() {
+      if (currentJornada >= 8) return;
+
+      // If we are in the middle of a jornada, finish it first? Or force finish.
+      // We start a new jornada only when previous is done or first one.
+      if (currentJornada > 0 && currentMatchInJornada < (allMatchdays[currentJornada - 1]?.length || 0)) {
+        // Finish remaining matches of previous quickly? Better: user must finish current.
+        // For UX: allow starting next only after finishing current.
+        // So check:
+      }
+
+      // Actually start the jornada
+      currentMatchInJornada = 0;
+      revealedMatches = [];
+      const dayMatches = allMatchdays[currentJornada] || [];
+
+      // Create card for this jornada
+      const cardId = 'jornada-card-' + currentJornada;
+      const cardHtml = `
+        <div class="matchday-card" id="${cardId}">
+          <div class="matchday-header">Jornada ${currentJornada + 1} · 0 / 18 partidos</div>
+          <div class="matches-list" id="jornada-list-${currentJornada}"></div>
+        </div>
+      `;
+      const currentCard = document.getElementById('currentJornadaCard');
+      // Move previous current to previousJornadas if exists
+      if (currentCard.innerHTML.trim()) {
+        document.getElementById('previousJornadas').insertAdjacentHTML('afterbegin', currentCard.innerHTML);
+      }
+      currentCard.innerHTML = cardHtml;
+
+      document.getElementById('jornadaNum').textContent = (currentJornada + 1) + ' de 8';
+      document.getElementById('nextMatchBtn').disabled = false;
+      document.getElementById('nextJornadaBtn').disabled = true;
+
+      document.getElementById('revealLabel').textContent = `Jornada ${currentJornada + 1}`;
+      document.getElementById('revealTeam').innerHTML = 'Preparando partidos...';
+      document.getElementById('revealGroup').textContent = `Hay ${dayMatches.length} partidos · Pulsa «Siguiente Partido»`;
+
+      // Keep fixtures array for PDF
+      if (!fixtures[currentJornada]) fixtures[currentJornada] = [];
+
+      updateStatus(`Sorteando <strong>Jornada ${currentJornada + 1}</strong> · Revela partido a partido`);
+    }
+
+    function revealNextMatch() {
+      if (currentJornada >= 8) return;
+      const dayMatches = allMatchdays[currentJornada] || [];
+      if (currentMatchInJornada >= dayMatches.length) return;
+
+      const m = dayMatches[currentMatchInJornada];
+      revealedMatches.push(m);
+      if (!fixtures[currentJornada]) fixtures[currentJornada] = [];
+      fixtures[currentJornada].push(m);
+
+      const cH = getCrest(m.home);
+      const cA = getCrest(m.away);
+
+      // Big reveal
+      const revealEl = document.getElementById('revealTeam');
+      revealEl.style.animation = 'none';
+      void revealEl.offsetWidth;
+      revealEl.style.animation = 'popIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1)';
+      revealEl.innerHTML = `
+        <span style="display:flex;align-items:center;gap:8px;">
+          ${cH ? `<img src="${cH}" style="width:40px;height:40px;">` : ''}
+          <span>${m.home}</span>
+        </span>
+        <span style="color:var(--gold);font-size:1.4rem;margin:0 10px;">vs</span>
+        <span style="display:flex;align-items:center;gap:8px;">
+          ${cA ? `<img src="${cA}" style="width:40px;height:40px;">` : ''}
+          <span>${m.away}</span>
+        </span>
+      `;
+      document.getElementById('revealLabel').textContent = `Jornada ${currentJornada + 1} · Partido ${currentMatchInJornada + 1} de ${dayMatches.length}`;
+      document.getElementById('revealGroup').textContent = '';
+
+      // Add to list
+      const list = document.getElementById('jornada-list-' + currentJornada);
+      if (list) {
+        const row = document.createElement('div');
+        row.className = 'match-row';
+        row.style.opacity = '0';
+        row.innerHTML = `
+          <div class="team-side home">${cH ? `<img src="${cH}">` : ''}<span>${m.home}</span></div>
+          <span class="vs">vs</span>
+          <div class="team-side">${cA ? `<img src="${cA}">` : ''}<span>${m.away}</span></div>
+        `;
+        list.appendChild(row);
+        // animate
+        requestAnimationFrame(() => { row.style.transition = 'opacity 0.35s'; row.style.opacity = '1'; });
+      }
+
+      // Update header count
+      const header = document.querySelector(`#jornada-card-${currentJornada} .matchday-header`);
+      if (header) header.textContent = `Jornada ${currentJornada + 1} · ${currentMatchInJornada + 1} / ${dayMatches.length} partidos`;
+
+      currentMatchInJornada++;
+
+      if (currentMatchInJornada >= dayMatches.length) {
+        // Jornada finished
+        document.getElementById('nextMatchBtn').disabled = true;
+        currentJornada++;
+        if (currentJornada < 8) {
+          document.getElementById('nextJornadaBtn').disabled = false;
+          document.getElementById('revealGroup').textContent = `✓ Jornada ${currentJornada} completada · Pulsa «Siguiente Jornada»`;
+          updateStatus(`Jornada ${currentJornada} terminada · Listo para la siguiente`);
+        } else {
+          // All done
+          document.getElementById('nextJornadaBtn').disabled = true;
+          document.getElementById('nextJornadaBtn').classList.add('hidden');
+          document.getElementById('nextMatchBtn').classList.add('hidden');
+          document.getElementById('pdfBtn').disabled = false;
+          document.getElementById('revealLabel').textContent = '✓ Todas las jornadas completadas';
+          document.getElementById('revealTeam').innerHTML = '¡Sorteo de jornadas finalizado!';
+          document.getElementById('revealGroup').textContent = '';
+          updateStatus('<strong>¡8 Jornadas sorteadas!</strong> · Puedes exportar a PDF');
+          fixtures = allMatchdays;
+          saveCompletedDraw();
+          showCommentsSection();
+        }
+      } else {
+        updateStatus(`Jornada ${currentJornada + 1} · Partido <strong>${currentMatchInJornada}</strong> de <strong>${dayMatches.length}</strong>`);
+      }
+    }
+
+    function exportPDF() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const cfg = configs[currentType];
+      let y = 18;
+
+      doc.setFontSize(16);
+      doc.setTextColor(20, 50, 100);
+      doc.text(cfg.name, 14, y);
+      y += 8;
+      doc.setFontSize(10);
+      doc.setTextColor(80, 80, 80);
+      doc.text('Resultado del sorteo · ' + new Date().toLocaleString('es'), 14, y);
+      y += 10;
+
+      if (cfg.mode === 'groups') {
+        groups.forEach((g, gi) => {
+          if (y > 270) { doc.addPage(); y = 18; }
+          doc.setFontSize(12);
+          doc.setTextColor(30, 80, 140);
+          doc.text('Grupo ' + cfg.groupLabels[gi], 14, y);
+          y += 6;
+          doc.setFontSize(10);
+          doc.setTextColor(40, 40, 40);
+          g.forEach((t, i) => {
+            doc.text((i + 1) + '. ' + t, 18, y);
+            y += 5;
+          });
+          y += 4;
+        });
+      } else {
+        groups.forEach((g, gi) => {
+          if (y > 270) { doc.addPage(); y = 18; }
+          doc.setFontSize(12);
+          doc.setTextColor(30, 80, 140);
+          doc.text(cfg.potLabels[gi], 14, y);
+          y += 6;
+          doc.setFontSize(10);
+          doc.setTextColor(40, 40, 40);
+          g.forEach((t, i) => {
+            doc.text((i + 1) + '. ' + t, 18, y);
+            y += 5;
+          });
+          y += 4;
+        });
+
+        if (fixtures) {
+          y += 6;
+          if (y > 250) { doc.addPage(); y = 18; }
+          doc.setFontSize(13);
+          doc.setTextColor(20, 50, 100);
+          doc.text('Jornadas de la Fase Liga', 14, y);
+          y += 8;
+          fixtures.forEach((day, di) => {
+            if (y > 265) { doc.addPage(); y = 18; }
+            doc.setFontSize(11);
+            doc.setTextColor(30, 70, 120);
+            doc.text('Jornada ' + (di + 1), 14, y);
+            y += 5;
+            doc.setFontSize(9);
+            doc.setTextColor(50, 50, 50);
+            day.forEach(m => {
+              if (y > 280) { doc.addPage(); y = 18; }
+              doc.text(m.home + '  vs  ' + m.away, 18, y);
+              y += 4.2;
+            });
+            y += 3;
+          });
+        }
+      }
+
+      doc.save('Sorteo_' + cfg.name.replace(/\s+/g, '_') + '_' + Date.now() + '.pdf');
+    }
+
+    function resetDraw() {
+      if (autoInterval) { clearInterval(autoInterval); autoInterval = null; }
+      // Don't cancel schedule on reset - user might want to keep the timer
+      stopMusic();
+      isDrawing = false;
+      currentIndex = 0;
+      groups = [];
+      shuffled = [];
+      fixtures = null;
+      allMatchdays = [];
+      currentJornada = 0;
+      currentMatchInJornada = 0;
+      revealedMatches = [];
+      isJornadaMode = false;
+      document.getElementById('startBtn').disabled = false;
+      document.getElementById('nextBtn').disabled = true;
+      document.getElementById('autoBtn').disabled = true;
+      document.getElementById('autoBtn').textContent = '▶ Automático';
+      document.getElementById('fixturesBtn').disabled = true;
+      document.getElementById('fixturesBtn').classList.add('hidden');
+      document.getElementById('nextJornadaBtn').disabled = true;
+      document.getElementById('nextJornadaBtn').classList.add('hidden');
+      document.getElementById('nextMatchBtn').disabled = true;
+      document.getElementById('nextMatchBtn').classList.add('hidden');
+      document.getElementById('pdfBtn').disabled = true;
+      document.getElementById('shareBtn').disabled = true;
+      document.getElementById('shareResultPanel').classList.add('hidden');
+      document.getElementById('resetBtn').disabled = true;
+      document.getElementById('revealLabel').textContent = '';
+      document.getElementById('revealTeam').innerHTML = '';
+      document.getElementById('revealGroup').textContent = '';
+      document.getElementById('resultsContainer').innerHTML = '';
+      document.getElementById('matchdaysContainer').classList.add('hidden');
+      document.getElementById('matchdaysContainer').innerHTML = '';
+      document.getElementById('commentsSection').classList.add('hidden');
+      updateStatus('Selecciona un torneo, carga equipos y pulsa <strong>Iniciar Sorteo</strong>');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+DYNASTY Fc — Portal público
+
+Archivos:
+- index.html: menú principal
+- balon-oro.html: Balón de Oro, ranking, registro de puntos y cuenta atrás
+- sorteos-torneos-2.0.html: herramienta de sorteos
+
+Para publicar en GitHub Pages:
+1. Sube los TRES archivos a la raíz del mismo repositorio.
+2. Asegúrate de que el menú se llame index.html.
+3. Activa GitHub Pages desde Settings > Pages > Deploy from a branch > main > /(root).
+
+Notas:
+- La cuenta atrás y los cambios del Balón de Oro se guardan en el dispositivo/navegador.
+- Los 26 participantes existentes se incluyen sin puntos inventados. Los puntos aparecen como Pendiente hasta que se introduzcan los valores oficiales.
+- Los nuevos participantes empiezan con 15 puntos.
+- Para sincronizar cambios entre todos los miembros y permitir votaciones públicas seguras se necesitará una base de datos y autenticación; esta versión no incluye sincronización en la nube.
